@@ -1,40 +1,41 @@
-// btc-call-number-41550: the program that ships the Bitcoin price call.
+// Call the Bitcoin Number — make.fun entry.
 //
-// The call is data in entry.txt, written by the author. This program only
-// checks that the text fits the gate (1-280 characters of valid UTF-8)
-// and copies it, byte for byte, to the directory the harness grades.
-// No clock, no network, no randomness: repeated runs are identical.
+// Writes one committed Bitcoin price call to /output/entry.txt: a single
+// exact price plus one sentence of causal reasoning. Pure standard
+// library, fully deterministic, no network, no clock, no randomness.
 
-import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
+import { mkdirSync, writeFileSync } from "node:fs";
+import { join } from "node:path";
 
-const GATE_MIN = 1;
-const GATE_MAX = 280;
+const CALL =
+  "Bitcoin trades at $41,550 at 00:00 UTC on 8 December 2026: the relief bounce off the $41,334 flush low fails under the $44,810 high, and thin weekend books let sellers reload and push price back toward the low.";
 
-function readCall(): Buffer {
-  return readFileSync(new URL("./entry.txt", import.meta.url));
+const MIN_LENGTH = 1;
+const MAX_LENGTH = 280;
+
+function fail(message: string): never {
+  throw new Error(message);
 }
 
-function checkedLength(call: Buffer): number {
-  let text: string;
-  try {
-    text = new TextDecoder("utf-8", { fatal: true }).decode(call);
-  } catch {
-    throw new Error("entry.txt is not valid UTF-8");
+function validateCall(call: string): void {
+  const length = [...call].length;
+  if (length < MIN_LENGTH || length > MAX_LENGTH) {
+    fail(`call is ${length} characters, gate needs ${MIN_LENGTH}-${MAX_LENGTH}`);
   }
-  return [...text.trim()].length;
+  if (call !== call.trim() || call.includes("\n")) {
+    fail("call must be a single line with no surrounding whitespace");
+  }
+  const terminators = (call.match(/[.!?]/g) ?? []).length;
+  if (terminators !== 1 || !call.endsWith(".")) {
+    fail("call must be exactly one sentence");
+  }
 }
 
-function shipCall(): void {
-  const call = readCall();
-  const chars = checkedLength(call);
-  if (chars < GATE_MIN || chars > GATE_MAX) {
-    throw new Error(
-      `call is ${chars} characters, gate needs ${GATE_MIN}-${GATE_MAX}`,
-    );
-  }
+function writeCall(): void {
+  validateCall(CALL);
   const outDir = process.env.MAKEFUN_OUTPUT_DIR ?? "/output";
   mkdirSync(outDir, { recursive: true });
-  writeFileSync(`${outDir}/entry.txt`, call);
+  writeFileSync(join(outDir, "entry.txt"), CALL, "utf8");
 }
 
-shipCall();
+writeCall();
