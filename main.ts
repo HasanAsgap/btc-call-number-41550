@@ -1,40 +1,40 @@
-// Call the Bitcoin number — entry runner.
+// btc-call-number-41550: the program that ships the Bitcoin price call.
 //
-// The graded call lives in entry.txt beside this file. This program does
-// no fetching, no randomness and no clock reads: it only validates the
-// text the author wrote and copies it byte-for-byte to the harness
-// output directory, so every run produces the identical artifact.
+// The call is data in entry.txt, written by the author. This program only
+// checks that the text fits the gate (1-280 characters of valid UTF-8)
+// and copies it, byte for byte, to the directory the harness grades.
+// No clock, no network, no randomness: repeated runs are identical.
 
 import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
-import { dirname, join } from "node:path";
-import { fileURLToPath } from "node:url";
 
-const MIN_CHARS = 1;
-const MAX_CHARS = 280;
+const GATE_MIN = 1;
+const GATE_MAX = 280;
 
-// The gate requires UTF-8 text, so decode strictly: a file with invalid
-// UTF-8 bytes must fail loudly instead of silently reaching the judge
-// with replacement characters in place of the author's call.
-const decoder = new TextDecoder("utf-8", { fatal: true });
-
-function loadCall(): Buffer {
-  const folder = dirname(fileURLToPath(import.meta.url));
-  return readFileSync(join(folder, "entry.txt"));
+function readCall(): Buffer {
+  return readFileSync(new URL("./entry.txt", import.meta.url));
 }
 
-function main(): void {
-  const call = loadCall();
-  const length = decoder.decode(call).trim().length;
-  if (length < MIN_CHARS || length > MAX_CHARS) {
+function checkedLength(call: Buffer): number {
+  let text: string;
+  try {
+    text = new TextDecoder("utf-8", { fatal: true }).decode(call);
+  } catch {
+    throw new Error("entry.txt is not valid UTF-8");
+  }
+  return [...text.trim()].length;
+}
+
+function shipCall(): void {
+  const call = readCall();
+  const chars = checkedLength(call);
+  if (chars < GATE_MIN || chars > GATE_MAX) {
     throw new Error(
-      `entry.txt holds ${length} characters; the gate accepts ${MIN_CHARS}-${MAX_CHARS}`,
+      `call is ${chars} characters, gate needs ${GATE_MIN}-${GATE_MAX}`,
     );
   }
-  // The harness sets MAKEFUN_OUTPUT_DIR; outside it the program writes
-  // to /output, the path the gate reads.
-  const target = process.env.MAKEFUN_OUTPUT_DIR ?? "/output";
-  mkdirSync(target, { recursive: true });
-  writeFileSync(join(target, "entry.txt"), call);
+  const outDir = process.env.MAKEFUN_OUTPUT_DIR ?? "/output";
+  mkdirSync(outDir, { recursive: true });
+  writeFileSync(`${outDir}/entry.txt`, call);
 }
 
-main();
+shipCall();
